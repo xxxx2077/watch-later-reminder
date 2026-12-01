@@ -1,0 +1,60 @@
+name: Watch Later Reminder
+
+on:
+  schedule:
+    # GitHub Actions 使用 UTC 时间（北京时间 = UTC + 8）
+    # 下面分别是北京时间每天 12:30 和 21:00（同步 + 发 Bark 推送）
+    - cron: "30 4 * * *"
+    - cron: "0 13 * * *"
+  issues:
+    # 新增/关闭文章时自动刷新网页列表（不发 Bark 推送）
+    types: [opened, closed, edited, reopened]
+  workflow_dispatch:
+    inputs:
+      send_notify:
+        description: "是否同时发送 Bark 推送通知"
+        type: choice
+        default: "true"
+        options:
+          - "true"
+          - "false"
+
+permissions:
+  contents: read
+  issues: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "watch-later-pages"
+  cancel-in-progress: true
+
+jobs:
+  sync-and-remind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sync list and send Bark reminder
+        env:
+          BARK_KEY: ${{ secrets.BARK_KEY }}
+          BILI_MEDIA_ID: ${{ secrets.BILI_MEDIA_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event.inputs.send_notify }}" = "true" ]; then
+            python3 remind.py --notify
+          else
+            python3 remind.py
+          fi
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="待看" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>待看清单</title>
+  <style>
+    :root {
+      --bg: #f5f6f8;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: rgba(0, 0, 0, 0.08);
+      --accent: #fb7299;
+      --accent-2: #2563eb;
+      --chip-bg: #eceef2;
+      --chip-active: #111827;
+      --chip-active-text: #ffffff;
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1115;
+        --card: #1a1d24;
+        --text: #f3f4f6;
+        --muted: #9ca3af;
+        --border: rgba(255, 255, 255, 0.08);
+        --accent: #fb7299;
+        --accent-2: #60a5fa;
+        --chip-bg: #252a34;
+        --chip-active: #f3f4f6;
+        --chip-active-text: #111827;
+        --shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: calc(16px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
+      max-width: 680px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .random-btn {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 13px 16px;
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff;
+      background: linear-gradient(135deg, #fb7299 0%, #ff5c8a 50%, #7c3aed 100%);
+      box-shadow: 0 6px 18px rgba(251, 114, 153, 0.28);
+      cursor: pointer;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .random-btn:active { transform: scale(0.98); }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+      overflow-x: auto;
+    }
+
+    .chip {
+      border: none;
+      background: var(--chip-bg);
+      color: var(--text);
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .chip.active {
+      background: var(--chip-active);
+      color: var(--chip-active-text);
+    }
+
+    .filters {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 14px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .filter-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      box-shadow: var(--shadow);
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      text-decoration: none;
+      color: inherit;
+      position: relative;
+    }
+
+    .cover-wrap {
+      width: 104px;
+      height: 66px;
+      border-radius: 9px;
+      overflow: hidden;
+      flex-shrink: 0;
+      background: var(--chip-bg);
+      position: relative;
+    }
+
+    .cover-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .duration-badge {
+      position: absolute;
+      right: 4px;
+      bottom: 4px;
+      background: rgba(0, 0, 0, 0.72);
+      color: #fff;
+      font-size: 11px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .card-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.35;
+      margin: 0 0 6px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .card-meta {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tag {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+
+    .tag-video { background: rgba(251, 114, 153, 0.14); color: var(--accent); }
+    .tag-article { background: rgba(37, 99, 235, 0.14); color: var(--accent-2); }
+
+    .card-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .small-btn {
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 4px 9px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .small-btn:hover { color: var(--text); }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 48px 16px;
+      font-size: 14px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    .modal h2 {
+      margin: 0 0 10px;
+      font-size: 17px;
+    }
+
+    .modal p {
+      margin: 0 0 12px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .modal input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+
+    .modal-btns {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .btn-primary {
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .btn-secondary {
+      border: 1px solid var(--border);
+      background: var(--chip-bg);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: calc(24px + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(17, 24, 39, 0.92);
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      display: none;
+      z-index: 60;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>待看清单</h1>
+      <div class="subtitle" id="updatedAt">加载中...</div>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" id="syncBtn" title="触发远程同步">🔄</button>
+      <button class="icon-btn" id="settingsBtn" title="设置 GitHub Token">⚙️</button>
+    </div>
+  </header>
+
+  <button class="random-btn" id="randomBtn">🎲 随便看一个（治好选择困难）</button>
+
+  <div class="tabs">
+    <button class="chip active" data-tab="all" id="tabAll">全部</button>
+    <button class="chip" data-tab="video" id="tabVideo">📺 B站视频</button>
+    <button class="chip" data-tab="article" id="tabArticle">📖 文章</button>
+  </div>
+
+  <div class="filters" id="durationFilters">
+    <span class="filter-label">视频时长：</span>
+    <button class="chip active" data-max="0">不限</button>
+    <button class="chip" data-max="600">≤ 10 分钟</button>
+    <button class="chip" data-max="1800">≤ 30 分钟</button>
+  </div>
+
+  <div class="list" id="itemList"></div>
+
+  <!-- 随机抽签弹窗 -->
+  <div class="modal-backdrop" id="randomModal">
+    <div class="modal">
+      <h2 id="randomTitle">🎲 抽中了这条</h2>
+      <p id="randomMeta"></p>
+      <div class="modal-btns">
+        <button class="btn-secondary" id="rerollBtn">换一个</button>
+        <button class="btn-secondary" id="closeRandomBtn">关闭</button>
+        <a class="btn-primary" id="openRandomLink" href="#">立即去看</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 设置弹窗（可选填写 GitHub Token 用于直接标记文章已读和触发同步） -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <h2>⚙️ 快捷操作设置（可选）</h2>
+      <p>
+        填入你的 GitHub Personal Access Token（仅保存在当前手机浏览器本地），
+        即可在页面上直接点击「✅ 已读」关闭文章 Issue，或点击 🔄 立即同步最新 B站收藏。
+      </p>
+      <input type="password" id="tokenInput" placeholder="github_pat_..." autocomplete="off" />
+      <div class="modal-btns">
+        <button class="btn-secondary" id="clearTokenBtn">清除</button>
+        <button class="btn-secondary" id="closeSettingsBtn">取消</button>
+        <button class="btn-primary" id="saveTokenBtn">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+    let state = {
+      data: { updated_at: "", repo: "", videos: [], articles: [] },
+      tab: "all",
+      maxDuration: 0,
+      doneArticles: new Set(),
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => { el.style.display = "none"; }, 2400);
+    }
+
+    function getToken() {
+      return localStorage.getItem("wl_github_token") || "";
+    }
+
+    function getVideoLink(v) {
+      return isIOS ? v.app_url : v.web_url;
+    }
+
+    function getFilteredItems() {
+      const items = [];
+      if (state.tab === "all" || state.tab === "video") {
+        for (const v of state.data.videos || []) {
+          if (state.maxDuration > 0 && v.duration > state.maxDuration) continue;
+          items.push({ type: "video", ...v });
+        }
+      }
+      if (state.tab === "all" || state.tab === "article") {
+        for (const a of state.data.articles || []) {
+          if (state.doneArticles.has(a.number)) continue;
+          items.push({ type: "article", ...a });
+        }
+      }
+      return items;
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function render() {
+      const videos = state.data.videos || [];
+      const articles = (state.data.articles || []).filter(a => !state.doneArticles.has(a.number));
+
+      document.getElementById("updatedAt").textContent =
+        `上次同步：${state.data.updated_at || "未知"}`;
+      document.getElementById("tabAll").textContent = `全部 (${videos.length + articles.length})`;
+      document.getElementById("tabVideo").textContent = `📺 B站视频 (${videos.length})`;
+      document.getElementById("tabArticle").textContent = `📖 文章 (${articles.length})`;
+
+      document.getElementById("durationFilters").style.display =
+        state.tab === "article" ? "none" : "flex";
+
+      const items = getFilteredItems();
+      const listEl = document.getElementById("itemList");
+
+      if (!items.length) {
+        listEl.innerHTML = `<div class="empty">这里空空如也 🎉<br/>去刷点想看的内容，或放宽筛选条件吧</div>`;
+        return;
+      }
+
+      listEl.innerHTML = items.map(item => {
+        if (item.type === "video") {
+          const href = getVideoLink(item);
+          return `
+            <a class="card" href="${escapeHtml(href)}" ${isIOS ? "" : 'target="_blank" rel="noopener"'}>
+              <div class="cover-wrap">
+                ${item.cover ? `<img src="${escapeHtml(item.cover)}" loading="lazy" referrerpolicy="no-referrer" alt="" />` : ""}
+                <span class="duration-badge">${escapeHtml(item.duration_str)}</span>
+              </div>
+              <div class="card-body">
+                <div class="card-title">${escapeHtml(item.title)}</div>
+                <div class="card-meta">
+                  <span class="tag tag-video">B站</span>
+                  <span>${escapeHtml(item.up)}</span>
+                </div>
+              </div>
+            </a>
+          `;
+        } else {
+          return `
+            <div class="card">
+              <div class="card-body">
+                <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit;">
+                  <div class="card-title">${escapeHtml(item.title)}</div>
+                  <div class="card-meta">
+                    <span class="tag tag-article">文章</span>
+                    <span>${escapeHtml(item.domain || "链接")}</span>
+                  </div>
+                </a>
+                <div class="card-actions">
+                  <button class="small-btn" onclick="markArticleDone(${item.number}, '${escapeHtml(item.issue_url)}')">✅ 已读</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+      }).join("");
+    }
+
+    async function markArticleDone(issueNumber, issueUrl) {
+      const token = getToken();
+      const repo = state.data.repo;
+      if (!token || !repo) {
+        window.open(issueUrl, "_blank", "noopener");
+        showToast("未配置本地 Token，已打开 Issue 页面手动关闭");
+        return;
+      }
+      try {
+        const resp = await fetch(`https://api.github.com/repos/${repo}/issues/${issueNumber}`, {
+          method: "PATCH",
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ state: "closed" }),
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        state.doneArticles.add(issueNumber);
+        render();
+        showToast("已标记为已读 ✅");
+      } catch (err) {
+        showToast(`标记失败：${err.message}`);
+      }
+    }
+
+    async function triggerRemoteSync() {
+      const token = getToken();
+      const repo = state.data.repo;
+      if (!token || !repo) {
+        await loadData();
+        showToast("已刷新本地缓存（配置 Token 可触发远程立即同步）");
+        return;
+      }
+      try {
+        const resp = await fetch(
+          `https://api.github.com/repos/${repo}/actions/workflows/remind.yml/dispatches`,
+          {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${token}`,
+              "Accept": "application/vnd.github+json",
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ ref: "main", inputs: { send_notify: "false" } }),
+          }
+        );
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        showToast("已触发同步，约 30 秒后自动更新 🔄");
+      } catch (err) {
+        showToast(`触发失败：${err.message}`);
+      }
+    }
+
+    function pickRandom() {
+      const items = getFilteredItems();
+      if (!items.length) {
+        showToast("当前列表没有可抽取的内容");
+        return;
+      }
+      const item = items[Math.floor(Math.random() * items.length)];
+      document.getElementById("randomTitle").textContent =
+        item.type === "video" ? `📺 ${item.title}` : `📖 ${item.title}`;
+      document.getElementById("randomMeta").textContent =
+        item.type === "video"
+          ? `UP：${item.up} · 时长 ${item.duration_str}`
+          : `来源：${item.domain || item.url}`;
+
+      const link = document.getElementById("openRandomLink");
+      link.href = item.type === "video" ? getVideoLink(item) : item.url;
+      if (item.type === "video" && isIOS) {
+        link.removeAttribute("target");
+      } else {
+        link.setAttribute("target", "_blank");
+      }
+      document.getElementById("randomModal").classList.add("open");
+    }
+
+    async function loadData() {
+      try {
+        const resp = await fetch(`./data.json?t=${Date.now()}`);
+        state.data = await resp.json();
+        render();
+      } catch (err) {
+        document.getElementById("updatedAt").textContent = "数据加载失败";
+      }
+    }
+
+    // Event bindings
+    document.querySelectorAll(".tabs .chip").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tabs .chip").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.tab = btn.dataset.tab;
+        render();
+      });
+    });
+
+    document.querySelectorAll("#durationFilters .chip").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#durationFilters .chip").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.maxDuration = Number(btn.dataset.max);
+        render();
+      });
+    });
+
+    document.getElementById("randomBtn").addEventListener("click", pickRandom);
+    document.getElementById("rerollBtn").addEventListener("click", pickRandom);
+    document.getElementById("closeRandomBtn").addEventListener("click", () => {
+      document.getElementById("randomModal").classList.remove("open");
+    });
+
+    document.getElementById("syncBtn").addEventListener("click", triggerRemoteSync);
+
+    document.getElementById("settingsBtn").addEventListener("click", () => {
+      document.getElementById("tokenInput").value = getToken();
+      document.getElementById("settingsModal").classList.add("open");
+    });
+    document.getElementById("closeSettingsBtn").addEventListener("click", () => {
+      document.getElementById("settingsModal").classList.remove("open");
+    });
+    document.getElementById("saveTokenBtn").addEventListener("click", () => {
+      const val = document.getElementById("tokenInput").value.trim();
+      if (val) localStorage.setItem("wl_github_token", val);
+      document.getElementById("settingsModal").classList.remove("open");
+      showToast("Token 已保存到本地");
+    });
+    document.getElementById("clearTokenBtn").addEventListener("click", () => {
+      localStorage.removeItem("wl_github_token");
+      document.getElementById("tokenInput").value = "";
+      document.getElementById("settingsModal").classList.remove("open");
+      showToast("已清除本地 Token");
+    });
+
+    loadData();
+  </script>
+</body>
+</html>
