@@ -272,7 +272,7 @@ def auto_summarize_new_items(
 
 def write_data_json(output_path: Path, videos: list[dict], articles: list[dict], repo: str) -> None:
     tz_cn = datetime.timezone(datetime.timedelta(hours=8))
-    now_str = datetime.datetime.now(tz_cn).strftime("%Y-%m-%d %H:%M")
+    now_str = datetime.datetime.now(tz_cn).strftime("%Y-%m-%d %H:%M:%S")
     payload = {
         "updated_at": now_str,
         "repo": repo,

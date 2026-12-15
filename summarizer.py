@@ -61,7 +61,7 @@ def load_dotenv(env_path: Path | None = None) -> None:
 
 def now_cn_str() -> str:
     tz_cn = datetime.timezone(datetime.timedelta(hours=8))
-    return datetime.datetime.now(tz_cn).strftime("%Y-%m-%d %H:%M")
+    return datetime.datetime.now(tz_cn).strftime("%Y-%m-%d %H:%M:%S")
 
 
 def format_duration(seconds: int | float) -> str:

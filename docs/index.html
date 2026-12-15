@@ -992,6 +992,7 @@
           state.pollingTimer = null;
           setSyncing(false);
           showToast(doneMsg);
+          setTimeout(() => window.location.reload(), 600);
         } else if (attempts >= maxAttempts) {
           clearInterval(state.pollingTimer);
           state.pollingTimer = null;
@@ -1018,7 +1019,7 @@
         "已提交 AI 速读任务，完成后将自动刷新 🤖"
       );
       if (ok) {
-        startPollingUpdate(prevData, prevSum, "AI 速读报告已生成并刷新 ✅");
+        startPollingUpdate(prevData, prevSum, "AI 速读报告已生成，正在刷新页面 ✅");
       }
     }
 
@@ -1070,7 +1071,7 @@
         "已触发远程同步，约 30~60 秒后自动刷新 🔄"
       );
       if (ok) {
-        startPollingUpdate(prevData, prevSum, "已同步最新 B站收藏与文章 ✅");
+        startPollingUpdate(prevData, prevSum, "同步完成，正在刷新页面 ✅");
       }
     }
 
