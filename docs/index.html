@@ -91,6 +91,16 @@
       cursor: pointer;
     }
 
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .icon-btn.spinning {
+      animation: spin 1s linear infinite;
+      opacity: 0.75;
+    }
+
     .random-btn {
       width: 100%;
       border: none;
@@ -626,10 +636,13 @@
     let state = {
       data: { updated_at: "", repo: "", videos: [], articles: [] },
       summaries: {},
+      summariesUpdatedAt: "",
       tab: "all",
       maxDuration: 0,
       doneArticles: new Set(),
       activeReport: null,
+      pollingTimer: null,
+      isSyncing: false,
     };
 
     function showToast(msg) {
@@ -952,20 +965,61 @@
       }
     }
 
+    function setSyncing(flag) {
+      state.isSyncing = flag;
+      const btn = document.getElementById("syncBtn");
+      if (btn) btn.classList.toggle("spinning", flag);
+    }
+
+    function startPollingUpdate(prevDataUpdatedAt, prevSummariesUpdatedAt, doneMsg) {
+      if (state.pollingTimer) {
+        clearInterval(state.pollingTimer);
+        state.pollingTimer = null;
+      }
+      setSyncing(true);
+      let attempts = 0;
+      const maxAttempts = 24; // 24 * 5s = 120s
+
+      state.pollingTimer = setInterval(async () => {
+        attempts += 1;
+        const beforeData = prevDataUpdatedAt;
+        const beforeSum = prevSummariesUpdatedAt;
+        await loadData();
+        const dataChanged = state.data.updated_at && state.data.updated_at !== beforeData;
+        const sumChanged = state.summariesUpdatedAt && state.summariesUpdatedAt !== beforeSum;
+        if (dataChanged || sumChanged) {
+          clearInterval(state.pollingTimer);
+          state.pollingTimer = null;
+          setSyncing(false);
+          showToast(doneMsg);
+        } else if (attempts >= maxAttempts) {
+          clearInterval(state.pollingTimer);
+          state.pollingTimer = null;
+          setSyncing(false);
+          showToast("后台仍在处理中，稍后可再点 🔄 刷新查看");
+        }
+      }, 5000);
+    }
+
     async function triggerSummarize(url, force = false) {
       const target = (url || "").trim();
       if (!target) {
         showToast("请输入有效的视频或文章链接");
         return;
       }
-      await dispatchWorkflow(
+      const prevData = state.data.updated_at;
+      const prevSum = state.summariesUpdatedAt;
+      const ok = await dispatchWorkflow(
         {
           send_notify: "false",
           summarize_url: target,
           force_summarize: force ? "true" : "false",
         },
-        "已提交 AI 速读任务，约 30~60 秒后刷新即可查看 🤖"
+        "已提交 AI 速读任务，完成后将自动刷新 🤖"
       );
+      if (ok) {
+        startPollingUpdate(prevData, prevSum, "AI 速读报告已生成并刷新 ✅");
+      }
     }
 
     async function markArticleDone(issueNumber, issueUrl) {
@@ -1000,13 +1054,24 @@
       const repo = state.data.repo;
       if (!token || !repo) {
         await loadData();
-        showToast("已刷新本地缓存（配置 Token 可触发远程立即同步）");
+        showToast("已刷新本地数据（配置 Token 可触发远程立即同步）");
         return;
       }
-      await dispatchWorkflow(
+      // 如果正在轮询等待上次同步结果，直接拉一次最新数据，避免重复触发 Actions
+      if (state.isSyncing) {
+        await loadData();
+        showToast("正在同步中，已为你检查最新数据 🔄");
+        return;
+      }
+      const prevData = state.data.updated_at;
+      const prevSum = state.summariesUpdatedAt;
+      const ok = await dispatchWorkflow(
         { send_notify: "false" },
-        "已触发同步，约 30 秒后自动更新 🔄"
+        "已触发远程同步，约 30~60 秒后自动刷新 🔄"
       );
+      if (ok) {
+        startPollingUpdate(prevData, prevSum, "已同步最新 B站收藏与文章 ✅");
+      }
     }
 
     function pickRandom() {
@@ -1044,13 +1109,14 @@
       const ts = Date.now();
       try {
         const [dataResp, sumResp] = await Promise.all([
-          fetch(`./data.json?t=${ts}`),
-          fetch(`./summaries.json?t=${ts}`).catch(() => null),
+          fetch(`./data.json?t=${ts}`, { cache: "no-store" }),
+          fetch(`./summaries.json?t=${ts}`, { cache: "no-store" }).catch(() => null),
         ]);
         state.data = await dataResp.json();
         if (sumResp && sumResp.ok) {
           const sumJson = await sumResp.json();
           state.summaries = (sumJson && sumJson.items) ? sumJson.items : {};
+          state.summariesUpdatedAt = (sumJson && sumJson.updated_at) ? sumJson.updated_at : "";
         }
         render();
       } catch (err) {
