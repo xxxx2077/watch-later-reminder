@@ -94,10 +94,16 @@ def http_request(
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 return resp.read(), resp.geturl()
         except urllib.error.HTTPError as exc:
-            last_err = exc
+            err_body = ""
+            try:
+                err_body = exc.read().decode("utf-8", errors="replace").strip()[:300]
+            except Exception:
+                pass
+            detail = f"HTTP {exc.code} {exc.reason}" + (f": {err_body}" if err_body else "")
+            last_err = RuntimeError(detail)
             # 4xx（除 429）一般无需重试
             if 400 <= exc.code < 500 and exc.code != 429:
-                raise
+                raise last_err from exc
         except Exception as exc:
             last_err = exc
         if attempt < retries:

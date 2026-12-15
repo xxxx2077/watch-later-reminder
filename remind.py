@@ -403,6 +403,7 @@ def main() -> int:
     # 1. 按需为指定链接生成 AI 摘要
     if args.summarize_url.strip():
         target_url = args.summarize_url.strip()
+        target_key = make_summary_key(target_url)
         try:
             record = summarize_url(
                 target_url,
@@ -410,6 +411,15 @@ def main() -> int:
                 force=args.force_summarize,
                 sessdata=sessdata,
             )
+            latest_store = load_summary_store(summaries_path)
+            latest_store["last_task"] = {
+                "url": target_url,
+                "key": record.get("key") or target_key,
+                "status": "ok",
+                "error": "",
+                "updated_at": record.get("created_at") or "",
+            }
+            save_summary_store(summaries_path, latest_store)
             if bark_key:
                 try:
                     pages_url = f"https://{repo.split('/')[0]}.github.io/{repo.split('/')[1]}/" if "/" in repo else record["url"]
@@ -424,6 +434,17 @@ def main() -> int:
                     print(f"[WARN] Bark 推送摘要完成通知失败: {exc}", file=sys.stderr)
         except Exception as exc:
             print(f"[WARN] 指定链接摘要生成失败: {exc}", file=sys.stderr)
+            latest_store = load_summary_store(summaries_path)
+            latest_store["last_task"] = {
+                "url": target_url,
+                "key": target_key,
+                "status": "error",
+                "error": str(exc)[:300],
+                "updated_at": datetime.datetime.now(
+                    datetime.timezone(datetime.timedelta(hours=8))
+                ).strftime("%Y-%m-%d %H:%M:%S"),
+            }
+            save_summary_store(summaries_path, latest_store)
 
     # 2. 同步 B站 cache 收藏夹
     videos: list[dict] = []

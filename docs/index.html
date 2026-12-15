@@ -663,6 +663,7 @@
       data: { updated_at: "", repo: "", videos: [], articles: [] },
       summaries: {},
       summariesUpdatedAt: "",
+      lastTask: null,
       tab: "all",
       maxDuration: 0,
       doneArticles: new Set(),
@@ -1018,7 +1019,7 @@
       if (btn) btn.classList.toggle("spinning", flag);
     }
 
-    function startPollingUpdate(prevDataUpdatedAt, prevSummariesUpdatedAt, waitLabel, doneMsg) {
+    function startPollingUpdate(prevDataUpdatedAt, prevSummariesUpdatedAt, waitLabel, doneMsg, targetUrl = "") {
       if (state.pollingTimer) {
         clearInterval(state.pollingTimer);
         state.pollingTimer = null;
@@ -1028,12 +1029,12 @@
       let tick = 0;
       const maxSeconds = 120;
 
-      showSyncBanner(`⏳ ${waitLabel}（已等待 0s），完成后将自动刷新页面...`);
+      showSyncBanner(`⏳ ${waitLabel}（已等待 0s），完成后将自动刷新...`);
 
       state.pollingTimer = setInterval(async () => {
         tick += 1;
         const elapsed = Math.floor((Date.now() - startedAt) / 1000);
-        showSyncBanner(`⏳ ${waitLabel}（已等待 ${elapsed}s），完成后将自动刷新页面...`);
+        showSyncBanner(`⏳ ${waitLabel}（已等待 ${elapsed}s），完成后将自动刷新...`);
 
         // 每 4 秒拉一次最新数据
         if (tick % 4 === 0) {
@@ -1044,6 +1045,29 @@
             clearInterval(state.pollingTimer);
             state.pollingTimer = null;
             setSyncing(false);
+
+            // 如果是指定链接的 AI 摘要任务，检查是否成功或报错
+            if (targetUrl) {
+              const lt = state.lastTask;
+              const matched = Object.values(state.summaries || {}).find(
+                s => s.url === targetUrl || (lt && lt.key && s.key === lt.key)
+              );
+              if (lt && lt.status === "error" && sumChanged) {
+                const errText = lt.error || "未知错误（请查看 GitHub Actions 日志）";
+                showSyncBanner(`❌ AI 摘要生成失败：${errText}`, "error");
+                showToast(`AI 摘要失败：${errText}`);
+                return;
+              }
+              if (matched) {
+                showSyncBanner(`✅ ${doneMsg}`, "success");
+                showToast(doneMsg);
+                openReport(matched.key);
+                return;
+              }
+              showSyncBanner("⚠️ 同步已完成，但未生成该条摘要（请检查 LLM_API_KEY / 模型配置或 Actions 日志）", "error");
+              return;
+            }
+
             showSyncBanner(`✅ ${doneMsg}`, "success");
             showToast(doneMsg);
             setTimeout(() => window.location.reload(), 600);
@@ -1081,10 +1105,10 @@
           summarize_url: target,
           force_summarize: force ? "true" : "false",
         },
-        "已提交 AI 速读任务，完成后将自动刷新 🤖"
+        "已提交 AI 速读任务，完成后将自动打开报告 🤖"
       );
       if (ok) {
-        startPollingUpdate(prevData, prevSum, "AI 速读任务运行中", "AI 速读报告已生成，正在刷新页面 ✅");
+        startPollingUpdate(prevData, prevSum, "AI 速读任务运行中", "AI 速读报告已生成 ✅", target);
       } else {
         setSyncing(false);
       }
@@ -1191,6 +1215,7 @@
           const sumJson = await sumResp.json();
           state.summaries = (sumJson && sumJson.items) ? sumJson.items : {};
           state.summariesUpdatedAt = (sumJson && sumJson.updated_at) ? sumJson.updated_at : "";
+          state.lastTask = (sumJson && sumJson.last_task) ? sumJson.last_task : null;
         }
         render();
       } catch (err) {
