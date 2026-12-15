@@ -101,6 +101,30 @@
       opacity: 0.75;
     }
 
+    .sync-banner {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--ai);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 13px;
+      color: var(--text);
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .sync-banner.error {
+      border-left-color: #ef4444;
+    }
+
+    .sync-banner.success {
+      border-left-color: #10b981;
+    }
+
     .random-btn {
       width: 100%;
       border: none;
@@ -549,6 +573,8 @@
     </div>
   </header>
 
+  <div class="sync-banner" id="syncBanner"></div>
+
   <button class="random-btn" id="randomBtn">🎲 随便看一个（治好选择困难）</button>
 
   <div class="tabs">
@@ -934,6 +960,20 @@
       document.getElementById("reportModal").classList.add("open");
     }
 
+    function showSyncBanner(msg, type = "") {
+      const el = document.getElementById("syncBanner");
+      if (!el) return;
+      if (!msg) {
+        el.style.display = "none";
+        el.textContent = "";
+        el.className = "sync-banner";
+        return;
+      }
+      el.className = "sync-banner" + (type ? ` ${type}` : "");
+      el.textContent = msg;
+      el.style.display = "flex";
+    }
+
     async function dispatchWorkflow(inputs, successMsg) {
       const token = getToken();
       const repo = state.data.repo;
@@ -943,6 +983,8 @@
         showToast("请先配置 GitHub Token 以触发远程任务");
         return false;
       }
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
       try {
         const resp = await fetch(
           `https://api.github.com/repos/${repo}/actions/workflows/remind.yml/dispatches`,
@@ -954,13 +996,18 @@
               "Content-Type": "application/json",
             },
             body: JSON.stringify({ ref: "main", inputs }),
+            signal: controller.signal,
           }
         );
+        clearTimeout(timer);
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         showToast(successMsg);
         return true;
       } catch (err) {
-        showToast(`触发失败：${err.message}`);
+        clearTimeout(timer);
+        const msg = err.name === "AbortError" ? "连接 GitHub API 超时（请检查网络）" : err.message;
+        showToast(`触发失败：${msg}`);
+        showSyncBanner(`❌ 触发失败：${msg}`, "error");
         return false;
       }
     }
@@ -971,45 +1018,63 @@
       if (btn) btn.classList.toggle("spinning", flag);
     }
 
-    function startPollingUpdate(prevDataUpdatedAt, prevSummariesUpdatedAt, doneMsg) {
+    function startPollingUpdate(prevDataUpdatedAt, prevSummariesUpdatedAt, waitLabel, doneMsg) {
       if (state.pollingTimer) {
         clearInterval(state.pollingTimer);
         state.pollingTimer = null;
       }
       setSyncing(true);
-      let attempts = 0;
-      const maxAttempts = 24; // 24 * 5s = 120s
+      const startedAt = Date.now();
+      let tick = 0;
+      const maxSeconds = 120;
+
+      showSyncBanner(`⏳ ${waitLabel}（已等待 0s），完成后将自动刷新页面...`);
 
       state.pollingTimer = setInterval(async () => {
-        attempts += 1;
-        const beforeData = prevDataUpdatedAt;
-        const beforeSum = prevSummariesUpdatedAt;
-        await loadData();
-        const dataChanged = state.data.updated_at && state.data.updated_at !== beforeData;
-        const sumChanged = state.summariesUpdatedAt && state.summariesUpdatedAt !== beforeSum;
-        if (dataChanged || sumChanged) {
+        tick += 1;
+        const elapsed = Math.floor((Date.now() - startedAt) / 1000);
+        showSyncBanner(`⏳ ${waitLabel}（已等待 ${elapsed}s），完成后将自动刷新页面...`);
+
+        // 每 4 秒拉一次最新数据
+        if (tick % 4 === 0) {
+          await loadData();
+          const dataChanged = state.data.updated_at && state.data.updated_at !== prevDataUpdatedAt;
+          const sumChanged = state.summariesUpdatedAt && state.summariesUpdatedAt !== prevSummariesUpdatedAt;
+          if (dataChanged || sumChanged) {
+            clearInterval(state.pollingTimer);
+            state.pollingTimer = null;
+            setSyncing(false);
+            showSyncBanner(`✅ ${doneMsg}`, "success");
+            showToast(doneMsg);
+            setTimeout(() => window.location.reload(), 600);
+            return;
+          }
+        }
+
+        if (elapsed >= maxSeconds) {
           clearInterval(state.pollingTimer);
           state.pollingTimer = null;
           setSyncing(false);
-          showToast(doneMsg);
-          setTimeout(() => window.location.reload(), 600);
-        } else if (attempts >= maxAttempts) {
-          clearInterval(state.pollingTimer);
-          state.pollingTimer = null;
-          setSyncing(false);
+          showSyncBanner("⚠️ 后台任务耗时较长，稍后可再点 🔄 检查结果", "error");
           showToast("后台仍在处理中，稍后可再点 🔄 刷新查看");
         }
-      }, 5000);
+      }, 1000);
     }
 
     async function triggerSummarize(url, force = false) {
       const target = (url || "").trim();
       if (!target) {
         showToast("请输入有效的视频或文章链接");
-        return;
+        return false;
+      }
+      if (state.isSyncing) {
+        showToast("已有任务正在运行，请稍候...");
+        return false;
       }
       const prevData = state.data.updated_at;
       const prevSum = state.summariesUpdatedAt;
+      setSyncing(true);
+      showSyncBanner("🤖 正在提交 AI 速读任务到 GitHub Actions...");
       const ok = await dispatchWorkflow(
         {
           send_notify: "false",
@@ -1019,8 +1084,11 @@
         "已提交 AI 速读任务，完成后将自动刷新 🤖"
       );
       if (ok) {
-        startPollingUpdate(prevData, prevSum, "AI 速读报告已生成，正在刷新页面 ✅");
+        startPollingUpdate(prevData, prevSum, "AI 速读任务运行中", "AI 速读报告已生成，正在刷新页面 ✅");
+      } else {
+        setSyncing(false);
       }
+      return ok;
     }
 
     async function markArticleDone(issueNumber, issueUrl) {
@@ -1058,7 +1126,7 @@
         showToast("已刷新本地数据（配置 Token 可触发远程立即同步）");
         return;
       }
-      // 如果正在轮询等待上次同步结果，直接拉一次最新数据，避免重复触发 Actions
+      // 如果正在请求或轮询中，直接拉一次最新数据，避免重复触发 Actions
       if (state.isSyncing) {
         await loadData();
         showToast("正在同步中，已为你检查最新数据 🔄");
@@ -1066,12 +1134,17 @@
       }
       const prevData = state.data.updated_at;
       const prevSum = state.summariesUpdatedAt;
+      // 立刻给出视觉反馈并加锁，防止网络慢时重复点击
+      setSyncing(true);
+      showSyncBanner("🔄 正在连接 GitHub 触发同步...");
       const ok = await dispatchWorkflow(
         { send_notify: "false" },
-        "已触发远程同步，约 30~60 秒后自动刷新 🔄"
+        "已触发远程同步，完成后将自动刷新 🔄"
       );
       if (ok) {
-        startPollingUpdate(prevData, prevSum, "同步完成，正在刷新页面 ✅");
+        startPollingUpdate(prevData, prevSum, "后台正在同步 B站收藏与文章", "同步完成，正在刷新页面 ✅");
+      } else {
+        setSyncing(false);
       }
     }
 
