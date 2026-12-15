@@ -3,12 +3,18 @@ name: Watch Later Reminder
 on:
   schedule:
     # GitHub Actions 使用 UTC 时间（北京时间 = UTC + 8）
-    # 下面分别是北京时间每天 12:30 和 21:00（同步 + 发 Bark 推送）
+    # 下面分别是北京时间每天 12:30 和 21:00（同步 + 自动 AI 摘要 + 发 Bark 推送）
     - cron: "30 4 * * *"
     - cron: "0 13 * * *"
   issues:
     # 新增/关闭文章时自动刷新网页列表（不发 Bark 推送）
     types: [opened, closed, edited, reopened]
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/summaries.json"
+      - "docs/data.json"
+      - "README.md"
   workflow_dispatch:
     inputs:
       send_notify:
@@ -18,16 +24,27 @@ on:
         options:
           - "true"
           - "false"
+      summarize_url:
+        description: "可选：指定一个视频或文章链接立即生成 AI 摘要报告"
+        type: string
+        default: ""
+      force_summarize:
+        description: "强制重新生成指定链接的 AI 摘要（忽略已有缓存）"
+        type: choice
+        default: "false"
+        options:
+          - "false"
+          - "true"
 
 permissions:
-  contents: read
+  contents: write
   issues: read
   pages: write
   id-token: write
 
 concurrency:
   group: "watch-later-pages"
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   sync-and-remind:
@@ -35,16 +52,41 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Sync list and send Bark reminder
+      - name: Sync list, generate AI summaries, and send Bark reminder
         env:
           BARK_KEY: ${{ secrets.BARK_KEY }}
           BILI_MEDIA_ID: ${{ secrets.BILI_MEDIA_ID }}
+          BILI_SESSDATA: ${{ secrets.BILI_SESSDATA }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
+          LLM_MODEL: ${{ secrets.LLM_MODEL }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SUMMARIZE_URL: ${{ github.event.inputs.summarize_url }}
+          FORCE_SUMMARIZE: ${{ github.event.inputs.force_summarize }}
+          SEND_NOTIFY: ${{ github.event.inputs.send_notify }}
         run: |
-          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event.inputs.send_notify }}" = "true" ]; then
-            python3 remind.py --notify
-          else
-            python3 remind.py
+          ARGS=()
+          if [ -n "$SUMMARIZE_URL" ]; then
+            ARGS+=(--summarize-url "$SUMMARIZE_URL")
+            if [ "$FORCE_SUMMARIZE" = "true" ]; then
+              ARGS+=(--force-summarize)
+            fi
+          fi
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "$SEND_NOTIFY" = "true" ]; then
+            ARGS+=(--notify)
+          fi
+          python3 remind.py "${ARGS[@]}"
+
+      - name: Persist AI summaries cache
+        continue-on-error: true
+        run: |
+          if ! git diff --quiet docs/summaries.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add docs/summaries.json
+            git commit -m "chore: update AI summaries [skip ci]"
+            git pull --rebase origin main || true
+            git push origin HEAD:main
           fi
 
       - name: Setup Pages

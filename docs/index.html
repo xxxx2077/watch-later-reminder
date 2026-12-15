@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="待看" />
   <link rel="manifest" href="./manifest.json" />
-  <title>待看清单</title>
+  <title>待看清单 · AI 速读</title>
   <style>
     :root {
       --bg: #f5f6f8;
@@ -17,6 +17,8 @@
       --border: rgba(0, 0, 0, 0.08);
       --accent: #fb7299;
       --accent-2: #2563eb;
+      --ai: #7c3aed;
+      --ai-soft: rgba(124, 58, 237, 0.1);
       --chip-bg: #eceef2;
       --chip-active: #111827;
       --chip-active-text: #ffffff;
@@ -32,6 +34,8 @@
         --border: rgba(255, 255, 255, 0.08);
         --accent: #fb7299;
         --accent-2: #60a5fa;
+        --ai: #a78bfa;
+        --ai-soft: rgba(167, 139, 250, 0.14);
         --chip-bg: #252a34;
         --chip-active: #f3f4f6;
         --chip-active-text: #111827;
@@ -47,7 +51,7 @@
       background: var(--bg);
       color: var(--text);
       padding: calc(16px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
-      max-width: 680px;
+      max-width: 720px;
       margin-left: auto;
       margin-right: auto;
     }
@@ -112,6 +116,7 @@
       gap: 8px;
       margin-bottom: 10px;
       overflow-x: auto;
+      padding-bottom: 2px;
     }
 
     .chip {
@@ -145,6 +150,60 @@
       margin-right: 4px;
     }
 
+    /* AI Quick Summarize Box */
+    .ai-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .ai-box-title {
+      font-size: 13px;
+      font-weight: 600;
+      margin: 0 0 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ai-input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .ai-input-row input {
+      flex: 1;
+      min-width: 0;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+    }
+
+    .ai-submit-btn {
+      border: none;
+      background: var(--ai);
+      color: #fff;
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .ai-box-hint {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 7px;
+      line-height: 1.4;
+    }
+
     .list {
       display: flex;
       flex-direction: column;
@@ -160,9 +219,14 @@
       display: flex;
       gap: 12px;
       align-items: flex-start;
-      text-decoration: none;
       color: inherit;
       position: relative;
+    }
+
+    .card-link {
+      text-decoration: none;
+      color: inherit;
+      display: block;
     }
 
     .cover-wrap {
@@ -173,6 +237,7 @@
       flex-shrink: 0;
       background: var(--chip-bg);
       position: relative;
+      display: block;
     }
 
     .cover-wrap img {
@@ -219,6 +284,16 @@
       flex-wrap: wrap;
     }
 
+    .tldr-preview {
+      margin-top: 7px;
+      padding: 7px 9px;
+      border-radius: 9px;
+      background: var(--ai-soft);
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--text);
+    }
+
     .tag {
       font-size: 11px;
       padding: 2px 6px;
@@ -228,12 +303,20 @@
 
     .tag-video { background: rgba(251, 114, 153, 0.14); color: var(--accent); }
     .tag-article { background: rgba(37, 99, 235, 0.14); color: var(--accent-2); }
+    .tag-ai { background: var(--ai-soft); color: var(--ai); }
+
+    .stars {
+      color: #f59e0b;
+      letter-spacing: 1px;
+      font-size: 12px;
+    }
 
     .card-actions {
       display: flex;
       align-items: center;
       gap: 6px;
       margin-top: 8px;
+      flex-wrap: wrap;
     }
 
     .small-btn {
@@ -248,11 +331,19 @@
 
     .small-btn:hover { color: var(--text); }
 
+    .small-btn-ai {
+      border-color: rgba(124, 58, 237, 0.35);
+      background: var(--ai-soft);
+      color: var(--ai);
+      font-weight: 500;
+    }
+
     .empty {
       text-align: center;
       color: var(--muted);
       padding: 48px 16px;
       font-size: 14px;
+      line-height: 1.6;
     }
 
     /* Modal */
@@ -263,7 +354,7 @@
       display: none;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 16px;
       z-index: 50;
     }
 
@@ -275,13 +366,100 @@
       border-radius: 18px;
       padding: 18px;
       width: 100%;
-      max-width: 420px;
+      max-width: 440px;
       box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    .modal-report {
+      max-width: 640px;
+      max-height: 86vh;
+      display: flex;
+      flex-direction: column;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .report-header {
+      padding: 16px 18px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .report-scroll {
+      padding: 16px 18px;
+      overflow-y: auto;
+      flex: 1;
+      font-size: 14px;
+      line-height: 1.65;
+    }
+
+    .report-footer {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+
+    .report-tldr {
+      background: var(--ai-soft);
+      border-left: 3px solid var(--ai);
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-weight: 500;
+    }
+
+    .report-section-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin: 16px 0 8px;
+      color: var(--text);
+    }
+
+    .report-list {
+      margin: 0;
+      padding-left: 18px;
+    }
+
+    .report-list li {
+      margin-bottom: 6px;
+    }
+
+    .report-tags {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .md-body h2, .md-body h3, .md-body h4 {
+      font-size: 14px;
+      margin: 12px 0 6px;
+    }
+
+    .md-body p {
+      margin: 0 0 8px;
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    .md-body ul {
+      margin: 4px 0 10px;
+      padding-left: 18px;
+    }
+
+    .md-body code {
+      background: var(--chip-bg);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 12px;
     }
 
     .modal h2 {
       margin: 0 0 10px;
       font-size: 17px;
+      line-height: 1.35;
     }
 
     .modal p {
@@ -306,6 +484,7 @@
       display: flex;
       gap: 8px;
       justify-content: flex-end;
+      flex-wrap: wrap;
     }
 
     .btn-primary {
@@ -314,7 +493,7 @@
       color: #fff;
       padding: 9px 14px;
       border-radius: 10px;
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 600;
       cursor: pointer;
       text-decoration: none;
@@ -326,8 +505,9 @@
       color: var(--text);
       padding: 9px 14px;
       border-radius: 10px;
-      font-size: 14px;
+      font-size: 13px;
       cursor: pointer;
+      text-decoration: none;
     }
 
     .toast {
@@ -342,6 +522,8 @@
       font-size: 13px;
       display: none;
       z-index: 60;
+      max-width: 90vw;
+      text-align: center;
     }
   </style>
 </head>
@@ -363,6 +545,7 @@
     <button class="chip active" data-tab="all" id="tabAll">全部</button>
     <button class="chip" data-tab="video" id="tabVideo">📺 B站视频</button>
     <button class="chip" data-tab="article" id="tabArticle">📖 文章</button>
+    <button class="chip" data-tab="summary" id="tabSummary">🤖 AI 速读</button>
   </div>
 
   <div class="filters" id="durationFilters">
@@ -370,6 +553,18 @@
     <button class="chip active" data-max="0">不限</button>
     <button class="chip" data-max="600">≤ 10 分钟</button>
     <button class="chip" data-max="1800">≤ 30 分钟</button>
+  </div>
+
+  <!-- AI 指定链接速读输入区（在 AI 速读标签下展示） -->
+  <div class="ai-box" id="aiInputBox" style="display:none;">
+    <div class="ai-box-title">✨ AI 速读助手 · 输入任意链接生成摘要报告</div>
+    <div class="ai-input-row">
+      <input type="url" id="customUrlInput" placeholder="粘贴 B站 / YouTube / 知乎 / 博客链接或 BV 号..." />
+      <button class="ai-submit-btn" id="customUrlBtn">生成摘要</button>
+    </div>
+    <div class="ai-box-hint">
+      点击后会触发 GitHub Actions 后台抓取字幕/正文并生成结构化报告（约 30~60 秒完成，需在右上角 ⚙️ 配置 GitHub Token 并在仓库 Secrets 配置 LLM_API_KEY）。
+    </div>
   </div>
 
   <div class="list" id="itemList"></div>
@@ -387,13 +582,31 @@
     </div>
   </div>
 
-  <!-- 设置弹窗（可选填写 GitHub Token 用于直接标记文章已读和触发同步） -->
+  <!-- AI 速读报告弹窗 -->
+  <div class="modal-backdrop" id="reportModal">
+    <div class="modal modal-report">
+      <div class="report-header">
+        <h2 id="reportTitle" style="margin:0 0 6px;">AI 速读报告</h2>
+        <div class="card-meta" id="reportMeta"></div>
+        <div class="report-tags" id="reportTags"></div>
+      </div>
+      <div class="report-scroll" id="reportBody"></div>
+      <div class="report-footer">
+        <button class="btn-secondary" id="copyReportBtn">📋 复制 Markdown</button>
+        <button class="btn-secondary" id="regenReportBtn">🔄 重新生成</button>
+        <a class="btn-primary" id="openReportSource" href="#" target="_blank" rel="noopener">打开原链接</a>
+        <button class="btn-secondary" id="closeReportBtn">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 设置弹窗 -->
   <div class="modal-backdrop" id="settingsModal">
     <div class="modal">
       <h2>⚙️ 快捷操作设置（可选）</h2>
       <p>
-        填入你的 GitHub Personal Access Token（仅保存在当前手机浏览器本地），
-        即可在页面上直接点击「✅ 已读」关闭文章 Issue，或点击 🔄 立即同步最新 B站收藏。
+        填入你的 GitHub Personal Access Token（仅保存在当前浏览器本地），
+        即可一键标记文章「✅ 已读」、点击 🔄 立即同步最新 B站收藏、以及按需触发「✨ AI 摘要」。
       </p>
       <input type="password" id="tokenInput" placeholder="github_pat_..." autocomplete="off" />
       <div class="modal-btns">
@@ -412,9 +625,11 @@
 
     let state = {
       data: { updated_at: "", repo: "", videos: [], articles: [] },
+      summaries: {},
       tab: "all",
       maxDuration: 0,
       doneArticles: new Set(),
+      activeReport: null,
     };
 
     function showToast(msg) {
@@ -422,7 +637,7 @@
       el.textContent = msg;
       el.style.display = "block";
       clearTimeout(el._timer);
-      el._timer = setTimeout(() => { el.style.display = "none"; }, 2400);
+      el._timer = setTimeout(() => { el.style.display = "none"; }, 2800);
     }
 
     function getToken() {
@@ -431,6 +646,96 @@
 
     function getVideoLink(v) {
       return isIOS ? v.app_url : v.web_url;
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function renderStars(n) {
+      const count = Math.max(1, Math.min(5, Number(n) || 3));
+      return "★".repeat(count) + "☆".repeat(5 - count);
+    }
+
+    function getItemSummary(item) {
+      const key = item.summary_key || (item.bvid ? `bili:${item.bvid}` : "");
+      if (key && state.summaries[key]) return state.summaries[key];
+      // 兜底按 URL 匹配
+      const targetUrl = item.web_url || item.url || "";
+      if (!targetUrl) return null;
+      return Object.values(state.summaries).find(s => s.url === targetUrl) || null;
+    }
+
+    function renderSimpleMarkdown(md) {
+      const escaped = escapeHtml(md || "");
+      const lines = escaped.split(/\r?\n/);
+      let html = "";
+      let inList = false;
+
+      function inlineFmt(s) {
+        return s
+          .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+          .replace(/`([^`]+)`/g, "<code>$1</code>");
+      }
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) {
+          if (inList) { html += "</ul>"; inList = false; }
+          continue;
+        }
+        if (line.startsWith("### ")) {
+          if (inList) { html += "</ul>"; inList = false; }
+          html += `<h4>${inlineFmt(line.slice(4))}</h4>`;
+        } else if (line.startsWith("## ")) {
+          if (inList) { html += "</ul>"; inList = false; }
+          html += `<h3>${inlineFmt(line.slice(3))}</h3>`;
+        } else if (line.startsWith("# ")) {
+          if (inList) { html += "</ul>"; inList = false; }
+          html += `<h2>${inlineFmt(line.slice(2))}</h2>`;
+        } else if (/^[-*•]\s+/.test(line)) {
+          if (!inList) { html += "<ul>"; inList = true; }
+          html += `<li>${inlineFmt(line.replace(/^[-*•]\s+/, ""))}</li>`;
+        } else {
+          if (inList) { html += "</ul>"; inList = false; }
+          html += `<p>${inlineFmt(line)}</p>`;
+        }
+      }
+      if (inList) html += "</ul>";
+      return html;
+    }
+
+    function buildMarkdownForCopy(rec) {
+      const lines = [
+        `# ${rec.title || "速读报告"}`,
+        "",
+        `- 来源：${rec.url || ""}`,
+        `- 推荐指数：${renderStars(rec.rating)}（${rec.rating_reason || ""}）`,
+        rec.tags && rec.tags.length ? `- 标签：${rec.tags.join(" / ")}` : "",
+        "",
+        "## 一句话总结（TL;DR）",
+        `> ${rec.tldr || ""}`,
+        "",
+      ];
+      if (rec.key_points && rec.key_points.length) {
+        lines.push("## 核心要点");
+        rec.key_points.forEach(p => lines.push(`- ${p}`));
+        lines.push("");
+      }
+      if (rec.detailed_summary) {
+        lines.push("## 结构化精读笔记", rec.detailed_summary, "");
+      }
+      if (rec.takeaways && rec.takeaways.length) {
+        lines.push("## 启发与行动建议");
+        rec.takeaways.forEach(t => lines.push(`- ${t}`));
+        lines.push("");
+      }
+      return lines.filter(l => l !== null).join("\n");
     }
 
     function getFilteredItems() {
@@ -450,65 +755,114 @@
       return items;
     }
 
-    function escapeHtml(str) {
-      return String(str || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+    function getSummaryList() {
+      return Object.values(state.summaries || {}).sort((a, b) =>
+        String(b.created_at || "").localeCompare(String(a.created_at || ""))
+      );
     }
 
     function render() {
       const videos = state.data.videos || [];
       const articles = (state.data.articles || []).filter(a => !state.doneArticles.has(a.number));
+      const summaryList = getSummaryList();
 
       document.getElementById("updatedAt").textContent =
-        `上次同步：${state.data.updated_at || "未知"}`;
+        `上次同步：${state.data.updated_at || "未知"} · AI 报告 ${summaryList.length} 份`;
       document.getElementById("tabAll").textContent = `全部 (${videos.length + articles.length})`;
       document.getElementById("tabVideo").textContent = `📺 B站视频 (${videos.length})`;
       document.getElementById("tabArticle").textContent = `📖 文章 (${articles.length})`;
+      document.getElementById("tabSummary").textContent = `🤖 AI 速读 (${summaryList.length})`;
 
       document.getElementById("durationFilters").style.display =
-        state.tab === "article" ? "none" : "flex";
+        (state.tab === "all" || state.tab === "video") ? "flex" : "none";
+      document.getElementById("aiInputBox").style.display =
+        state.tab === "summary" ? "block" : "none";
 
-      const items = getFilteredItems();
       const listEl = document.getElementById("itemList");
 
+      if (state.tab === "summary") {
+        if (!summaryList.length) {
+          listEl.innerHTML = `<div class="empty">还没有 AI 速读报告 🤖<br/>在上方粘贴任意视频/文章链接，或在待看列表中点击「✨ AI 摘要」即可生成</div>`;
+          return;
+        }
+        listEl.innerHTML = summaryList.map(rec => {
+          const sourceLabel = rec.source_type === "bilibili" ? "B站" : (rec.source_type === "youtube" ? "YouTube" : "文章");
+          const tagCls = rec.source_type === "article" ? "tag-article" : "tag-video";
+          return `
+            <div class="card">
+              <div class="card-body">
+                <div class="card-title" style="cursor:pointer;" onclick="openReport('${escapeHtml(rec.key)}')">${escapeHtml(rec.title)}</div>
+                <div class="card-meta">
+                  <span class="tag ${tagCls}">${sourceLabel}</span>
+                  <span class="stars">${renderStars(rec.rating)}</span>
+                  ${rec.author ? `<span>${escapeHtml(rec.author)}</span>` : ""}
+                  ${rec.duration_str ? `<span>${escapeHtml(rec.duration_str)}</span>` : ""}
+                  <span>${escapeHtml(rec.created_at || "")}</span>
+                </div>
+                ${rec.tldr ? `<div class="tldr-preview">💡 ${escapeHtml(rec.tldr)}</div>` : ""}
+                <div class="card-actions">
+                  <button class="small-btn small-btn-ai" onclick="openReport('${escapeHtml(rec.key)}')">📄 查看完整报告</button>
+                  <a class="small-btn" style="text-decoration:none;" href="${escapeHtml(rec.url)}" target="_blank" rel="noopener">原链接 ↗</a>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+        return;
+      }
+
+      const items = getFilteredItems();
       if (!items.length) {
         listEl.innerHTML = `<div class="empty">这里空空如也 🎉<br/>去刷点想看的内容，或放宽筛选条件吧</div>`;
         return;
       }
 
       listEl.innerHTML = items.map(item => {
+        const summary = getItemSummary(item);
+        const summaryBtn = summary
+          ? `<button class="small-btn small-btn-ai" onclick="openReport('${escapeHtml(summary.key)}')">📄 速读报告</button>`
+          : `<button class="small-btn small-btn-ai" onclick="triggerSummarize('${escapeHtml(item.web_url || item.url)}', false)">✨ AI 摘要</button>`;
+        const tldrBlock = summary && summary.tldr
+          ? `<div class="tldr-preview"><span class="stars">${renderStars(summary.rating)}</span> ${escapeHtml(summary.tldr)}</div>`
+          : "";
+
         if (item.type === "video") {
           const href = getVideoLink(item);
           return `
-            <a class="card" href="${escapeHtml(href)}" ${isIOS ? "" : 'target="_blank" rel="noopener"'}>
-              <div class="cover-wrap">
+            <div class="card">
+              <a class="cover-wrap" href="${escapeHtml(href)}" ${isIOS ? "" : 'target="_blank" rel="noopener"'}>
                 ${item.cover ? `<img src="${escapeHtml(item.cover)}" loading="lazy" referrerpolicy="no-referrer" alt="" />` : ""}
                 <span class="duration-badge">${escapeHtml(item.duration_str)}</span>
-              </div>
+              </a>
               <div class="card-body">
-                <div class="card-title">${escapeHtml(item.title)}</div>
-                <div class="card-meta">
-                  <span class="tag tag-video">B站</span>
-                  <span>${escapeHtml(item.up)}</span>
+                <a class="card-link" href="${escapeHtml(href)}" ${isIOS ? "" : 'target="_blank" rel="noopener"'}>
+                  <div class="card-title">${escapeHtml(item.title)}</div>
+                  <div class="card-meta">
+                    <span class="tag tag-video">B站</span>
+                    <span>${escapeHtml(item.up)}</span>
+                  </div>
+                </a>
+                ${tldrBlock}
+                <div class="card-actions">
+                  ${summaryBtn}
                 </div>
               </div>
-            </a>
+            </div>
           `;
         } else {
           return `
             <div class="card">
               <div class="card-body">
-                <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit;">
+                <a class="card-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener">
                   <div class="card-title">${escapeHtml(item.title)}</div>
                   <div class="card-meta">
                     <span class="tag tag-article">文章</span>
                     <span>${escapeHtml(item.domain || "链接")}</span>
                   </div>
                 </a>
+                ${tldrBlock}
                 <div class="card-actions">
+                  ${summaryBtn}
                   <button class="small-btn" onclick="markArticleDone(${item.number}, '${escapeHtml(item.issue_url)}')">✅ 已读</button>
                 </div>
               </div>
@@ -516,6 +870,102 @@
           `;
         }
       }).join("");
+    }
+
+    function openReport(key) {
+      const rec = state.summaries[key];
+      if (!rec) {
+        showToast("未找到该条目的摘要报告");
+        return;
+      }
+      state.activeReport = rec;
+
+      const basisMap = {
+        subtitle: "基于完整字幕",
+        article_text: "基于文章正文",
+        metadata_only: "仅基于简介/元信息",
+      };
+      document.getElementById("reportTitle").textContent = rec.title || "AI 速读报告";
+      document.getElementById("reportMeta").innerHTML = `
+        <span class="stars">${renderStars(rec.rating)}</span>
+        <span>${escapeHtml(rec.rating_reason || "")}</span>
+        ${rec.author ? `<span>· ${escapeHtml(rec.author)}</span>` : ""}
+        ${rec.duration_str ? `<span>· ${escapeHtml(rec.duration_str)}</span>` : ""}
+        ${basisMap[rec.content_basis] ? `<span class="tag tag-ai">${basisMap[rec.content_basis]}</span>` : ""}
+      `;
+      document.getElementById("reportTags").innerHTML = (rec.tags || [])
+        .map(t => `<span class="tag tag-ai">#${escapeHtml(t)}</span>`)
+        .join("");
+
+      let bodyHtml = "";
+      if (rec.tldr) {
+        bodyHtml += `<div class="report-tldr">💡 <strong>一句话总结：</strong>${escapeHtml(rec.tldr)}</div>`;
+      }
+      if (rec.key_points && rec.key_points.length) {
+        bodyHtml += `<div class="report-section-title">📌 核心要点</div><ul class="report-list">` +
+          rec.key_points.map(p => `<li>${escapeHtml(p)}</li>`).join("") +
+          `</ul>`;
+      }
+      if (rec.detailed_summary) {
+        bodyHtml += `<div class="report-section-title">📝 结构化精读笔记</div><div class="md-body">${renderSimpleMarkdown(rec.detailed_summary)}</div>`;
+      }
+      if (rec.takeaways && rec.takeaways.length) {
+        bodyHtml += `<div class="report-section-title">🚀 启发与行动建议</div><ul class="report-list">` +
+          rec.takeaways.map(t => `<li>${escapeHtml(t)}</li>`).join("") +
+          `</ul>`;
+      }
+      bodyHtml += `<div style="margin-top:16px;font-size:11px;color:var(--muted);">生成时间：${escapeHtml(rec.created_at || "")} · 模型：${escapeHtml(rec.model || "")}</div>`;
+
+      document.getElementById("reportBody").innerHTML = bodyHtml;
+      document.getElementById("openReportSource").href = rec.url || "#";
+      document.getElementById("reportModal").classList.add("open");
+    }
+
+    async function dispatchWorkflow(inputs, successMsg) {
+      const token = getToken();
+      const repo = state.data.repo;
+      if (!token || !repo) {
+        document.getElementById("tokenInput").value = token;
+        document.getElementById("settingsModal").classList.add("open");
+        showToast("请先配置 GitHub Token 以触发远程任务");
+        return false;
+      }
+      try {
+        const resp = await fetch(
+          `https://api.github.com/repos/${repo}/actions/workflows/remind.yml/dispatches`,
+          {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${token}`,
+              "Accept": "application/vnd.github+json",
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ ref: "main", inputs }),
+          }
+        );
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        showToast(successMsg);
+        return true;
+      } catch (err) {
+        showToast(`触发失败：${err.message}`);
+        return false;
+      }
+    }
+
+    async function triggerSummarize(url, force = false) {
+      const target = (url || "").trim();
+      if (!target) {
+        showToast("请输入有效的视频或文章链接");
+        return;
+      }
+      await dispatchWorkflow(
+        {
+          send_notify: "false",
+          summarize_url: target,
+          force_summarize: force ? "true" : "false",
+        },
+        "已提交 AI 速读任务，约 30~60 秒后刷新即可查看 🤖"
+      );
     }
 
     async function markArticleDone(issueNumber, issueUrl) {
@@ -553,39 +1003,32 @@
         showToast("已刷新本地缓存（配置 Token 可触发远程立即同步）");
         return;
       }
-      try {
-        const resp = await fetch(
-          `https://api.github.com/repos/${repo}/actions/workflows/remind.yml/dispatches`,
-          {
-            method: "POST",
-            headers: {
-              "Authorization": `Bearer ${token}`,
-              "Accept": "application/vnd.github+json",
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ ref: "main", inputs: { send_notify: "false" } }),
-          }
-        );
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        showToast("已触发同步，约 30 秒后自动更新 🔄");
-      } catch (err) {
-        showToast(`触发失败：${err.message}`);
-      }
+      await dispatchWorkflow(
+        { send_notify: "false" },
+        "已触发同步，约 30 秒后自动更新 🔄"
+      );
     }
 
     function pickRandom() {
-      const items = getFilteredItems();
+      const prevTab = state.tab;
+      const items = state.tab === "summary"
+        ? (state.data.videos || []).map(v => ({ type: "video", ...v }))
+            .concat((state.data.articles || []).filter(a => !state.doneArticles.has(a.number)).map(a => ({ type: "article", ...a })))
+        : getFilteredItems();
+
       if (!items.length) {
         showToast("当前列表没有可抽取的内容");
         return;
       }
       const item = items[Math.floor(Math.random() * items.length)];
+      const summary = getItemSummary(item);
       document.getElementById("randomTitle").textContent =
         item.type === "video" ? `📺 ${item.title}` : `📖 ${item.title}`;
+      const baseMeta = item.type === "video"
+        ? `UP：${item.up} · 时长 ${item.duration_str}`
+        : `来源：${item.domain || item.url}`;
       document.getElementById("randomMeta").textContent =
-        item.type === "video"
-          ? `UP：${item.up} · 时长 ${item.duration_str}`
-          : `来源：${item.domain || item.url}`;
+        summary && summary.tldr ? `${baseMeta}\n💡 AI 速读：${summary.tldr}` : baseMeta;
 
       const link = document.getElementById("openRandomLink");
       link.href = item.type === "video" ? getVideoLink(item) : item.url;
@@ -598,9 +1041,17 @@
     }
 
     async function loadData() {
+      const ts = Date.now();
       try {
-        const resp = await fetch(`./data.json?t=${Date.now()}`);
-        state.data = await resp.json();
+        const [dataResp, sumResp] = await Promise.all([
+          fetch(`./data.json?t=${ts}`),
+          fetch(`./summaries.json?t=${ts}`).catch(() => null),
+        ]);
+        state.data = await dataResp.json();
+        if (sumResp && sumResp.ok) {
+          const sumJson = await sumResp.json();
+          state.summaries = (sumJson && sumJson.items) ? sumJson.items : {};
+        }
         render();
       } catch (err) {
         document.getElementById("updatedAt").textContent = "数据加载失败";
@@ -630,6 +1081,35 @@
     document.getElementById("rerollBtn").addEventListener("click", pickRandom);
     document.getElementById("closeRandomBtn").addEventListener("click", () => {
       document.getElementById("randomModal").classList.remove("open");
+    });
+
+    document.getElementById("customUrlBtn").addEventListener("click", async () => {
+      const input = document.getElementById("customUrlInput");
+      const ok = await triggerSummarize(input.value, false);
+      if (ok) input.value = "";
+    });
+
+    document.getElementById("closeReportBtn").addEventListener("click", () => {
+      document.getElementById("reportModal").classList.remove("open");
+    });
+    document.getElementById("reportModal").addEventListener("click", (e) => {
+      if (e.target.id === "reportModal") {
+        document.getElementById("reportModal").classList.remove("open");
+      }
+    });
+    document.getElementById("copyReportBtn").addEventListener("click", async () => {
+      if (!state.activeReport) return;
+      try {
+        await navigator.clipboard.writeText(buildMarkdownForCopy(state.activeReport));
+        showToast("已复制 Markdown 报告 📋");
+      } catch {
+        showToast("复制失败，请手动选中复制");
+      }
+    });
+    document.getElementById("regenReportBtn").addEventListener("click", () => {
+      if (!state.activeReport) return;
+      triggerSummarize(state.activeReport.url, true);
+      document.getElementById("reportModal").classList.remove("open");
     });
 
     document.getElementById("syncBtn").addEventListener("click", triggerRemoteSync);
